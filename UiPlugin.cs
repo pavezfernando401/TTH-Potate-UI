@@ -30,12 +30,26 @@ namespace TTHFerchoUI
             catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - theme patch failed: " + ex.Message, (LogOptions)0); }
             try
             {
+                // The game's own rain loop is very loud and the FX mod plays its own rain: keep the game's silent.
+                harmony.Patch(AccessTools.Method(typeof(BrilliantSkies.Environments.Skies.Effects.SoundFx), "Update"),
+                    postfix: new HarmonyMethod(typeof(UiPlugin), nameof(MuteRain)));
+            }
+            catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - rain mute failed: " + ex.Message, (LogOptions)0); }
+            try
+            {
                 MapList.Install(harmony);
             }
             catch (Exception ex)
             {
                 AdvLogger.LogError("TTH FERCHO UI - map list failed: " + ex.Message, (LogOptions)0);
             }
+        }
+
+        private static readonly System.Reflection.FieldInfo RainSource =
+            AccessTools.Field(typeof(BrilliantSkies.Environments.Skies.Effects.SoundFx), "_rainSfx");
+        private static void MuteRain(object __instance)
+        {
+            if (RainSource?.GetValue(__instance) is UnityEngine.AudioSource a) a.volume = 0f;
         }
 
         public void OnSave() { }
