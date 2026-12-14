@@ -80,9 +80,8 @@ namespace TTHFerchoUI
                 try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(SharpIcons))); }
                 catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - icons: " + ex.Message, (LogOptions)0); }
             }
-            // HUD picture tiles (weapon groups ALL, 1-9...): drawn by UiTex<T>; generic, so patched per subject type
-            // (object covers every reference type, which share one compiled body).
-            foreach (var t in new[] { typeof(BrilliantSkies.Ui.HudSystem.UiTex<(int, bool)>), typeof(BrilliantSkies.Ui.HudSystem.UiTex<object>) })
+            // HUD picture tiles of the weapon groups (ALL, 1-9): drawn by UiTex<(int, bool)>.
+            foreach (var t in new[] { typeof(BrilliantSkies.Ui.HudSystem.UiTex<(int, bool)>) }) // only those; resource icons keep their colours
                 foreach (var m in t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
                     if (m.Name == "Draw")
                         try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(HudTexOn)), finalizer: new HarmonyMethod(typeof(Theme), nameof(HudTexEnd))); }
@@ -237,7 +236,7 @@ namespace TTHFerchoUI
         // In-game screens (HUD, build menu) keep their layout, colours' meaning and see-through look: each boxed
         // style gets a simple flat, translucent dark box tinted by its own original colour, with that colour as a
         // left bar and a thin outline. Pictures and icon-only styles (no nine-slice border) are left as they are.
-        private class Look { public Texture2D[] Bg; public RectOffset Border; public Font Font; public FontStyle FontStyle; public Color Text; }
+        private class Look { public Texture2D[] Bg; public RectOffset Border; public Font Font; public FontStyle FontStyle; public Color Text; public RectOffset Padding; }
         private static readonly Dictionary<GUIStyle, Look> InGameOriginals = new Dictionary<GUIStyle, Look>();
         private static readonly Dictionary<Texture2D, Color> Averages = new Dictionary<Texture2D, Color>();
         private static float iconAlpha = -1f;
@@ -258,6 +257,7 @@ namespace TTHFerchoUI
                     kv.Key.border = kv.Value.Border;
                     kv.Key.font = kv.Value.Font;
                     kv.Key.fontStyle = kv.Value.FontStyle;
+                    kv.Key.padding = kv.Value.Padding;
                     kv.Key.normal.textColor = kv.Value.Text;
                 }
                 if (inv != null && iconAlpha >= 0f) inv.IconAlpha = iconAlpha;
@@ -276,6 +276,13 @@ namespace TTHFerchoUI
                 if (so != null)
                     foreach (var f in so.GetType().GetFields())
                         if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(so), f.Name, so != inv);
+            // Map fleet list: taller rows for fleets and vehicles, easier to read and click in long lists.
+            var fl = LazyLoader.ForceList.Get();
+            if (fl != null)
+                foreach (var f in fl.GetType().GetFields())
+                    if (f.FieldType == typeof(GUIStyle) && (f.Name.Contains("FleetName") || f.Name.Contains("ForceName"))
+                        && f.GetValue(fl) is GUIStyle st && InGameOriginals.TryGetValue(st, out var lo))
+                        st.padding = new RectOffset(lo.Padding.left + 4, lo.Padding.right + 4, lo.Padding.top + 6, lo.Padding.bottom + 6);
             if (inv != null)
             {
                 if (iconAlpha < 0f) iconAlpha = inv.IconAlpha;
@@ -289,7 +296,7 @@ namespace TTHFerchoUI
             if (!InGameOriginals.TryGetValue(st, out var o))
             {
                 var ss0 = States(st);
-                o = new Look { Bg = new Texture2D[8], Border = new RectOffset(st.border.left, st.border.right, st.border.top, st.border.bottom), Font = st.font, FontStyle = st.fontStyle, Text = st.normal.textColor };
+                o = new Look { Bg = new Texture2D[8], Border = new RectOffset(st.border.left, st.border.right, st.border.top, st.border.bottom), Font = st.font, FontStyle = st.fontStyle, Text = st.normal.textColor, Padding = new RectOffset(st.padding.left, st.padding.right, st.padding.top, st.padding.bottom) };
                 for (int i = 0; i < 8; i++) o.Bg[i] = ss0[i].background;
                 InGameOriginals[st] = o;
             }
