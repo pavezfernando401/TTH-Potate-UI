@@ -190,9 +190,9 @@ namespace TTHFerchoUI
             }
             else
             {
-                // Start screen: a fixed top, growing downwards with each tab's content.
-                py = 64f * s;
-                height = Mathf.Min(top + content + bottom, Screen.height - py - 32f * s);
+                // Start screen: always full height like the game's own, the content filling it from the top.
+                py = 48f * s;
+                height = Screen.height - 2f * py;
             }
             // Escape menu in the middle; start screen at the left, clear of the logo at the right.
             var panel = new Rect(esc ? (Screen.width - width) / 2f : 48f * s, py, width, height);
