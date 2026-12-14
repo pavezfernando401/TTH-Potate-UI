@@ -17,10 +17,12 @@ namespace TTHFerchoUI
         public static readonly Color AmberHover = new Color(1f, 0.74f, 0.32f, 1f);
         public static readonly Color Ink = new Color(0.08f, 0.09f, 0.11f, 1f);          // text on amber
 
-        private static Font body, head;
+        private static Font body;
 
         public static Font Body => body ?? (body = Font.CreateDynamicFontFromOSFont(new[] { "Bahnschrift", "Segoe UI" }, 16));
-        public static Font Head => head ?? (head = Font.CreateDynamicFontFromOSFont(new[] { "Bahnschrift SemiBold Condensed", "Bahnschrift Condensed", "Bahnschrift", "Segoe UI" }, 16));
+        // One font object only: a second font made from the same Windows font file (Bahnschrift Condensed) made
+        // IMGUI draw other strings in its labels. Headings use bold of this one.
+        public static Font Head => Body;
 
         public static GUIStyle Text(Font f, float size, FontStyle fs = FontStyle.Normal, TextAnchor a = TextAnchor.MiddleLeft, bool wrap = false) =>
             new GUIStyle { font = f, fontSize = Mathf.RoundToInt(size), fontStyle = fs, alignment = a, wordWrap = wrap, richText = true, clipping = TextClipping.Clip };
