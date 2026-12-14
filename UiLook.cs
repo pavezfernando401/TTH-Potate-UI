@@ -1,5 +1,6 @@
 using BrilliantSkies.Core.UiSounds;
 using BrilliantSkies.Ui.Displayer;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TTHFerchoUI
@@ -26,6 +27,30 @@ namespace TTHFerchoUI
 
         public static GUIStyle Text(Font f, float size, FontStyle fs = FontStyle.Normal, TextAnchor a = TextAnchor.MiddleLeft, bool wrap = false) =>
             new GUIStyle { font = f, fontSize = Mathf.RoundToInt(size), fontStyle = fs, alignment = a, wordWrap = wrap, richText = true, clipping = TextClipping.Clip };
+
+        // A copy of a game picture with mipmaps, so it stays sharp (not jagged) when drawn smaller than it is.
+        private static readonly Dictionary<Texture2D, RenderTexture> SharpCache = new Dictionary<Texture2D, RenderTexture>();
+        public static Texture Sharp(Texture2D tex)
+        {
+            if (tex == null) return null;
+            if (SharpCache.TryGetValue(tex, out var rt) && rt != null && rt.IsCreated()) return rt;
+            if (SharpCache.Count > 800) return tex; // ponytail: no eviction; a cap keeps memory bounded
+            var prev = RenderTexture.active;
+            try
+            {
+                rt = new RenderTexture(tex.width, tex.height, 0, RenderTextureFormat.ARGB32)
+                {
+                    useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear, anisoLevel = 8,
+                    wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave
+                };
+                rt.Create();
+                Graphics.Blit(tex, rt);
+                SharpCache[tex] = rt;
+                return rt;
+            }
+            catch { return tex; }
+            finally { RenderTexture.active = prev; }
+        }
 
         public static float Scale => Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
 

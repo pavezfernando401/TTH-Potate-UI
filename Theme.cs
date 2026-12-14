@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using BrilliantSkies.Core.Logger;
+using BrilliantSkies.FromTheDepths.Game;
+using BrilliantSkies.ScriptableObjects;
+using BrilliantSkies.Ui.Consoles.Styles.Built;
 using BrilliantSkies.Core.Timing;
 using BrilliantSkies.Ui.Consoles;
 using BrilliantSkies.Ui.Consoles.Examples;
@@ -65,8 +69,23 @@ namespace TTHFerchoUI
             FtdOptionsMenuUi.ExtraScreens.Add(w => new UiScreen(w, UiConfig.Get()));
             // Options opens centred, not filling the screen.
             h.Patch(AccessTools.Method(typeof(OptionsMenuUi), "BuildInterface"), postfix: new HarmonyMethod(typeof(Theme), nameof(OptionsSize)));
+            // Game pictures (block icons, weapons...) drawn smaller than they are: a mipmapped copy, so they stay sharp.
+            foreach (var m in typeof(GUI).GetMethods(BindingFlags.Public | BindingFlags.Static))
+            {
+                var ps = m.GetParameters();
+                if (m.Name != "DrawTexture" || ps.Length < 2 || ps[0].Name != "position" || ps[1].Name != "image") continue;
+                try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(SharpIcons))); }
+                catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - icons: " + ex.Message, (LogOptions)0); }
+            }
             // Tabs wrap onto as many rows as they need, so none fall off the right edge.
             h.Patch(AccessTools.Method(typeof(ConsoleWindow), nameof(ConsoleWindow.OnGui)), prefix: new HarmonyMethod(typeof(Theme), nameof(WrapTabs)));
+        }
+
+        private static void SharpIcons(Rect position, ref Texture image)
+        {
+            if (broken || !UiConfig.On || Event.current == null || Event.current.type != EventType.Repaint) return;
+            if (image is Texture2D t && t.mipmapCount <= 1 && t.width <= 1024 && t.height <= 1024 && position.width < t.width * 0.8f)
+                image = Sharp(t);
         }
 
         // Rebuild the game's styles (ours when on, the game's own when off).
@@ -131,6 +150,8 @@ namespace TTHFerchoUI
             {
                 var s = (SO_BuiltUi)AccessTools.Field(typeof(ConsoleStyles), "_styles").GetValue(__instance);
                 if (UiConfig.On) Restyle(s); else Restore();
+                try { InGame(s, UiConfig.On); }
+                catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - in-game look: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0); }
             }
             catch (Exception ex)
             {
@@ -155,7 +176,7 @@ namespace TTHFerchoUI
 
             // Buttons: a lighter box, an amber border on hover.
             foreach (var b in new[] { s.Buttons.Button, s.Buttons.ButtonWhiteBorder, s.Buttons.SquareButton, s.Windows.ProcessButton,
-                                      s.Windows.CloseButton, s.Windows.StoreButton, s.Choices.DropDownClosed, s.Choices.DropDownButton })
+                                      s.Choices.DropDownClosed, s.Choices.DropDownButton })
                 Button(b, Ctl);
             Button(s.Buttons.ButtonSelected, CtlHover, accentLeft: Amber);
 
@@ -194,6 +215,101 @@ namespace TTHFerchoUI
             // Plain text: font and colour only.
             foreach (var t in new[] { s.Display.DisplayText, s.Display.TipOfTheDay, s.Windows.Separator, s.Windows.AvailableKeyCodes, s.Tooltip.ActionPrompt })
                 Font(t, null);
+        }
+
+        // In-game screens (HUD, build menu) keep their layout, colours' meaning and see-through look: each boxed
+        // style gets a simple flat, translucent dark box tinted by its own original colour, with that colour as a
+        // left bar and a thin outline. Pictures and icon-only styles (no nine-slice border) are left as they are.
+        private class Look { public Texture2D[] Bg; public RectOffset Border; public Font Font; }
+        private static readonly Dictionary<GUIStyle, Look> InGameOriginals = new Dictionary<GUIStyle, Look>();
+        private static readonly Dictionary<Texture2D, Color> Averages = new Dictionary<Texture2D, Color>();
+        private static float iconAlpha = -1f;
+
+        private static GUIStyleState[] States(GUIStyle s) =>
+            new[] { s.normal, s.hover, s.active, s.focused, s.onNormal, s.onHover, s.onActive, s.onFocused };
+
+        private static void InGame(SO_BuiltUi s, bool on)
+        {
+            var inv = LazyLoader.Inventory.Get();
+            var hud = LazyLoader.HUD.Get();
+            if (!on)
+            {
+                foreach (var kv in InGameOriginals)
+                {
+                    var ss = States(kv.Key);
+                    for (int i = 0; i < ss.Length; i++) ss[i].background = kv.Value.Bg[i];
+                    kv.Key.border = kv.Value.Border;
+                    kv.Key.font = kv.Value.Font;
+                }
+                if (inv != null && iconAlpha >= 0f) inv.IconAlpha = iconAlpha;
+                return;
+            }
+            foreach (var f in typeof(M_Hud).GetFields())
+                if (f.GetValue(s.Hud) is StylePlus p) Skin(p.Style, f.Name);
+            foreach (var so in new object[] { inv, hud })
+                if (so != null)
+                    foreach (var f in so.GetType().GetFields())
+                        if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(so), f.Name);
+            if (inv != null)
+            {
+                if (iconAlpha < 0f) iconAlpha = inv.IconAlpha;
+                inv.IconAlpha = 0.9f; // the game draws block pictures half see-through; clearer now
+            }
+        }
+
+        private static void Skin(GUIStyle st, string name)
+        {
+            if (st == null || name.IndexOf("fill", StringComparison.OrdinalIgnoreCase) >= 0) return; // progress bars keep their fill
+            if (!InGameOriginals.TryGetValue(st, out var o))
+            {
+                var ss0 = States(st);
+                o = new Look { Bg = new Texture2D[8], Border = new RectOffset(st.border.left, st.border.right, st.border.top, st.border.bottom), Font = st.font };
+                for (int i = 0; i < 8; i++) o.Bg[i] = ss0[i].background;
+                InGameOriginals[st] = o;
+            }
+            var b = o.Border;
+            if (o.Bg[0] == null || b.left + b.right + b.top + b.bottom == 0) return;
+            var ss = States(st);
+            for (int i = 0; i < 8; i++)
+                if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6);
+            st.border = new RectOffset(5, 2, 2, 2);
+            st.font = Body;
+        }
+
+        private static Texture2D Flat(Texture2D src, bool hover)
+        {
+            Color a = Average(src);
+            Color.RGBToHSV(a, out float h, out float sat, out float v);
+            Color acc = sat < 0.15f ? new Color(0.62f, 0.67f, 0.74f) : Color.HSVToRGB(h, Mathf.Max(sat, 0.55f), Mathf.Max(v, 0.9f));
+            var fill = Color.Lerp(new Color(0.07f, 0.085f, 0.115f), acc, hover ? 0.22f : 0.1f);
+            fill.a = Mathf.Clamp(a.a, 0.3f, 0.85f) + (hover ? 0.1f : 0f);
+            return Tex(fill, new Color(acc.r, acc.g, acc.b, hover ? 1f : 0.45f), acc, null);
+        }
+
+        // The average colour of a game texture, read back from the GPU (textures need not be readable).
+        private static Color Average(Texture2D t)
+        {
+            if (Averages.TryGetValue(t, out var c)) return c;
+            var rt = RenderTexture.GetTemporary(8, 8, 0, RenderTextureFormat.ARGB32);
+            var prev = RenderTexture.active;
+            var read = new Texture2D(8, 8, TextureFormat.RGBA32, false);
+            try
+            {
+                Graphics.Blit(t, rt);
+                RenderTexture.active = rt;
+                read.ReadPixels(new Rect(0, 0, 8, 8), 0, 0);
+                read.Apply();
+                c = new Color(0, 0, 0, 0);
+                foreach (var px in read.GetPixels()) c += px;
+                c /= 64f;
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.Destroy(read);
+            }
+            return Averages[t] = c;
         }
 
         // A style with a flat background (only where the game's had one) and the launcher text.

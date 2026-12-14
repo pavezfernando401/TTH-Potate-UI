@@ -40,7 +40,6 @@ namespace TTHFerchoUI
         private static readonly Dictionary<Type, (FieldInfo act, FieldInfo icon)> Fields = new Dictionary<Type, (FieldInfo, FieldInfo)>();
         private static readonly FieldInfo HeaderText = typeof(ScreenSegmentHeader).GetField("_header", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo TableCells = typeof(ScreenSegmentTable).GetField("_table", BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly Dictionary<Texture2D, RenderTexture> Sharp = new Dictionary<Texture2D, RenderTexture>();
         private static readonly List<List<Item>> Rows = new List<List<Item>>();
         private static GUIStyle title, tab, desc, btn, primary, tip, head, imgLabel;
         private static Vector2 scroll;
@@ -135,7 +134,7 @@ namespace TTHFerchoUI
                     return new Item
                     {
                         Kind = t.Name.StartsWith("SubjectiveButtonWithTexture") ? Kind.Image : Kind.Button,
-                        Text = text, Tip = sa.GetToolTip, Icon = Mip(tex),
+                        Text = text, Tip = sa.GetToolTip, Icon = Sharp(tex),
                         Faded = sa.FadeOut != null && sa.FadeOut.GetFromSubject(sa.Subject),
                         Act = () => act(sa.Subject),
                     };
@@ -144,26 +143,6 @@ namespace TTHFerchoUI
             if (it is StringDisplay || it.GetType().Name.StartsWith("SubjectiveDisplay"))
                 return new Item { Kind = Kind.Text, Text = text, Tip = ia?.GetToolTip };
             return new Item { Kind = Kind.Embed, Source = it, Tip = ia?.GetToolTip };
-        }
-
-        // The game's pictures with mipmaps, so they stay sharp when drawn smaller than they are.
-        private static Texture Mip(Texture2D tex)
-        {
-            if (tex == null) return null;
-            if (Sharp.TryGetValue(tex, out var rt) && rt != null && rt.IsCreated()) return rt;
-            try
-            {
-                rt = new RenderTexture(tex.width, tex.height, 0, RenderTextureFormat.ARGB32)
-                {
-                    useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear, anisoLevel = 8,
-                    wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave
-                };
-                rt.Create();
-                Graphics.Blit(tex, rt);
-                Sharp[tex] = rt;
-                return rt;
-            }
-            catch { return tex; }
         }
 
         private static void Draw(ConsoleWindow w, string tipText, bool esc)
