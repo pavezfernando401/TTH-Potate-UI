@@ -5,6 +5,7 @@ using BrilliantSkies.Core.Logger;
 using BrilliantSkies.FromTheDepths.Game;
 using BrilliantSkies.ScriptableObjects;
 using BrilliantSkies.Ui.Consoles.Styles.Built;
+using BrilliantSkies.Ui.Elements;
 using BrilliantSkies.Core.Timing;
 using BrilliantSkies.Ui.Consoles;
 using BrilliantSkies.Ui.Consoles.Examples;
@@ -79,12 +80,24 @@ namespace TTHFerchoUI
                 try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(SharpIcons))); }
                 catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - icons: " + ex.Message, (LogOptions)0); }
             }
+            // HUD picture tiles (weapon groups ALL, 1-9...): drawn by UiTex<T>; generic, so patched per subject type
+            // (object covers every reference type, which share one compiled body).
+            foreach (var t in new[] { typeof(BrilliantSkies.Ui.HudSystem.UiTex<(int, bool)>), typeof(BrilliantSkies.Ui.HudSystem.UiTex<object>) })
+                foreach (var m in t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                    if (m.Name == "Draw")
+                        try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(HudTexOn)), finalizer: new HarmonyMethod(typeof(Theme), nameof(HudTexEnd))); }
+                        catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - hud tiles: " + ex.Message, (LogOptions)0); }
             // Tabs wrap onto as many rows as they need, so none fall off the right edge.
             h.Patch(AccessTools.Method(typeof(ConsoleWindow), nameof(ConsoleWindow.OnGui)), prefix: new HarmonyMethod(typeof(Theme), nameof(WrapTabs)));
         }
 
+        private static bool inHudTex;
+        private static void HudTexOn() => inHudTex = true;
+        private static Exception HudTexEnd(Exception __exception) { inHudTex = false; return __exception; }
+
         private static void SharpIcons(Rect position, ref Texture image)
         {
+            if (inHudTex && UiConfig.On && !broken) GUI.color *= new Color(0.74f, 0.79f, 0.86f, 0.85f); // HUD tiles: grey-blue, not bright white
             if (broken || !UiConfig.On || Event.current == null || Event.current.type != EventType.Repaint) return;
             if (image is Texture2D t && t.mipmapCount <= 1 && t.width <= 1024 && t.height <= 1024 && position.width < t.width * 0.8f)
                 image = Sharp(t);
@@ -253,6 +266,10 @@ namespace TTHFerchoUI
             foreach (var f in typeof(M_Hud).GetFields())
                 if (f.GetValue(s.Hud) is StylePlus p) Skin(p.Style, f.Name);
             Skin(s.Sliders.HudBar?.Style, "HudBar");
+            foreach (var f in typeof(M_UiDef).GetFields())
+                if (f.GetValue(s.UiDef) is StylePlus p) Skin(p.Style, "UiDef" + f.Name);
+            foreach (var f in typeof(UiDefStaticHelp).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
+                if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(null), "UiDef" + f.Name);
             Skin(s.Sliders.HudBarFill?.Style, "HudBarFill");
             foreach (var so in new object[] { inv, hud })
                 if (so != null)
@@ -284,14 +301,14 @@ namespace TTHFerchoUI
             }
             if (name == "HudBarFill") // HUD bars (speed, stability...): the game tints this; a plain see-through fill
             {
-                var white = Tex(new Color(1f, 1f, 1f, 0.45f), null, Color.white, null);
+                var white = Tex(new Color(1f, 1f, 1f, 0.2f), null, new Color(1f, 1f, 1f, 0.8f), null);
                 foreach (var state in States(st)) if (state.background != null) state.background = white;
                 st.border = new RectOffset(5, 2, 2, 2);
                 st.font = Body;
                 return;
             }
             var b = o.Border;
-            if (o.Bg[0] == null || (name != "HudBar" && b.left + b.right + b.top + b.bottom == 0)) return;
+            if (o.Bg[0] == null || (name != "HudBar" && !name.StartsWith("UiDef") && b.left + b.right + b.top + b.bottom == 0)) return;
             var ss = States(st);
             for (int i = 0; i < 8; i++)
                 if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6);
@@ -304,7 +321,8 @@ namespace TTHFerchoUI
             Color a = Average(src);
             Color.RGBToHSV(a, out float h, out float sat, out float v);
             Color acc = sat < 0.15f ? new Color(0.62f, 0.67f, 0.74f) : Color.HSVToRGB(h, Mathf.Max(sat, 0.55f), Mathf.Max(v, 0.9f));
-            var fill = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), acc, hover ? 0.32f : 0.2f); // lighter, so pictures stand out
+            float tint = sat < 0.15f ? 0.05f : 0.2f; // white/grey originals: barely tinted, so the HUD isn't washed out
+            var fill = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), acc, hover ? tint + 0.12f : tint); // lighter than the panels, so pictures stand out
             fill.a = Mathf.Clamp(a.a, 0.45f, 0.85f) + (hover ? 0.1f : 0f);
             return Tex(fill, new Color(acc.r, acc.g, acc.b, hover ? 1f : 0.45f), acc, null);
         }
