@@ -130,7 +130,10 @@ namespace TTHFerchoUI
             float top = pad + 44f * s + (tabs ? 46f * s : 14f * s);
             float bottom = (tipH > 0 ? tipH + 14f * s : 0f) + pad;
             float height = Mathf.Min(top + content + bottom, Screen.height * 0.92f);
-            var panel = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
+            // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
+            float py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
+            py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
+            var panel = new Rect((Screen.width - width) / 2f, py, width, height);
             Block(panel);
 
             Fill(panel, Back);
