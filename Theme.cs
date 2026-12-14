@@ -264,17 +264,18 @@ namespace TTHFerchoUI
                 return;
             }
             foreach (var f in typeof(M_Hud).GetFields())
-                if (f.GetValue(s.Hud) is StylePlus p) Skin(p.Style, f.Name);
-            Skin(s.Sliders.HudBar?.Style, "HudBar");
+                if (f.GetValue(s.Hud) is StylePlus p) Skin(p.Style, f.Name, true);
+            Skin(s.Sliders.HudBar?.Style, "HudBar", true);
             foreach (var f in typeof(M_UiDef).GetFields())
-                if (f.GetValue(s.UiDef) is StylePlus p) Skin(p.Style, "UiDef" + f.Name);
+                if (f.GetValue(s.UiDef) is StylePlus p) Skin(p.Style, "UiDef" + f.Name, true);
             foreach (var f in typeof(UiDefStaticHelp).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
-                if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(null), "UiDef" + f.Name);
+                if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(null), "UiDef" + f.Name, true);
             Skin(s.Sliders.HudBarFill?.Style, "HudBarFill");
-            foreach (var so in new object[] { inv, hud })
+            // HUD and map panels: soft (darker, more see-through, faint outline). Build-menu tiles: lighter, for the pictures.
+            foreach (var so in new object[] { inv, hud, LazyLoader.ForceList.Get(), LazyLoader.FavouritesBar.Get(), LazyLoader.Map.Get() })
                 if (so != null)
                     foreach (var f in so.GetType().GetFields())
-                        if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(so), f.Name);
+                        if (f.FieldType == typeof(GUIStyle)) Skin((GUIStyle)f.GetValue(so), f.Name, so != inv);
             if (inv != null)
             {
                 if (iconAlpha < 0f) iconAlpha = inv.IconAlpha;
@@ -282,7 +283,7 @@ namespace TTHFerchoUI
             }
         }
 
-        private static void Skin(GUIStyle st, string name)
+        private static void Skin(GUIStyle st, string name, bool soft = false)
         {
             if (st == null || (name != "HudBarFill" && name.IndexOf("fill", StringComparison.OrdinalIgnoreCase) >= 0)) return; // other progress bars keep their fill
             if (!InGameOriginals.TryGetValue(st, out var o))
@@ -311,12 +312,12 @@ namespace TTHFerchoUI
             if (o.Bg[0] == null || (name != "HudBar" && !name.StartsWith("UiDef") && b.left + b.right + b.top + b.bottom == 0)) return;
             var ss = States(st);
             for (int i = 0; i < 8; i++)
-                if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6);
+                if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6, soft);
             st.border = new RectOffset(5, 2, 2, 2);
             st.font = Body;
         }
 
-        private static Texture2D Flat(Texture2D src, bool hover)
+        private static Texture2D Flat(Texture2D src, bool hover, bool soft)
         {
             Color a = Average(src);
             Color.RGBToHSV(a, out float h, out float sat, out float v);
@@ -324,6 +325,12 @@ namespace TTHFerchoUI
             float tint = sat < 0.15f ? 0.05f : 0.2f; // white/grey originals: barely tinted, so the HUD isn't washed out
             var fill = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), acc, hover ? tint + 0.12f : tint); // lighter than the panels, so pictures stand out
             fill.a = Mathf.Clamp(a.a, 0.45f, 0.85f) + (hover ? 0.1f : 0f);
+            if (soft)
+            {
+                fill = Color.Lerp(new Color(0.06f, 0.075f, 0.1f), acc, hover ? 0.14f : (sat < 0.15f ? 0.02f : 0.07f));
+                fill.a = Mathf.Clamp(a.a, 0.3f, 0.55f) + (hover ? 0.15f : 0f);
+                return Tex(fill, new Color(acc.r, acc.g, acc.b, hover ? 0.9f : 0.22f), new Color(acc.r, acc.g, acc.b, 0.85f), null);
+            }
             return Tex(fill, new Color(acc.r, acc.g, acc.b, hover ? 1f : 0.45f), acc, null);
         }
 
