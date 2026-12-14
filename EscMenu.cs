@@ -181,9 +181,19 @@ namespace TTHFerchoUI
             float top = pad + 44f * s + tabsH;
             float bottom = (tipH > 0 ? tipH + 14f * s : 0f) + pad;
             float height = Mathf.Min(top + content + bottom, Screen.height * 0.92f);
-            // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
-            float py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
-            py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
+            float py;
+            if (esc)
+            {
+                // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
+                py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
+                py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
+            }
+            else
+            {
+                // Start screen: a fixed top, growing downwards with each tab's content.
+                py = 64f * s;
+                height = Mathf.Min(top + content + bottom, Screen.height - py - 32f * s);
+            }
             // Escape menu in the middle; start screen at the left, clear of the logo at the right.
             var panel = new Rect(esc ? (Screen.width - width) / 2f : 48f * s, py, width, height);
             Block(panel);
@@ -202,7 +212,7 @@ namespace TTHFerchoUI
 
             // Content, scrolled when taller than the panel allows.
             var view = new Rect(x - 4f * s, y, inner + 8f * s, panel.yMax - bottom - y);
-            bool bar = content > view.height;
+            bool bar = content > view.height + 1f; // +1: rounding made a bar appear on short tabs
             if (bar)
             {
                 float track = view.height, thumb = Mathf.Max(30f * s, track * view.height / content);
