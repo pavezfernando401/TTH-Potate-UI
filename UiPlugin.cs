@@ -28,6 +28,14 @@ namespace TTHFerchoUI
                 AdvLogger.LogInfo("TTH FERCHO UI - on: launcher theme for every menu", (LogOptions)0);
             }
             catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - theme patch failed: " + ex.Message, (LogOptions)0); }
+            try
+            {
+                MapList.Install(harmony);
+            }
+            catch (Exception ex)
+            {
+                AdvLogger.LogError("TTH FERCHO UI - map list failed: " + ex.Message, (LogOptions)0);
+            }
         }
 
         public void OnSave() { }
