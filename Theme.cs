@@ -94,12 +94,21 @@ namespace TTHFerchoUI
         private static void HudTexOn() => inHudTex = true;
         private static Exception HudTexEnd(Exception __exception) { inHudTex = false; return __exception; }
 
-        private static void SharpIcons(Rect position, ref Texture image)
+        private static bool SharpIcons(Rect position, ref Texture image)
         {
-            if (inHudTex && UiConfig.On && !broken) GUI.color *= new Color(0.74f, 0.79f, 0.86f, 0.85f); // HUD tiles: grey-blue, not bright white
-            if (broken || !UiConfig.On || Event.current == null || Event.current.type != EventType.Repaint) return;
+            // Weapon-group tiles (ALL, 1-9): the game's white, but each picture fitted to its square, not stretched
+            // (ALL was squashed). Drawn here once, with the flag off so this call isn't caught again.
+            if (inHudTex && UiConfig.On && !broken && image != null && Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                inHudTex = false;
+                try { GUI.DrawTexture(position, image, ScaleMode.ScaleToFit); }
+                finally { inHudTex = true; }
+                return false; // skip the game's stretched draw
+            }
+            if (broken || !UiConfig.On || Event.current == null || Event.current.type != EventType.Repaint) return true;
             if (image is Texture2D t && t.mipmapCount <= 1 && t.width <= 1024 && t.height <= 1024 && position.width < t.width * 0.8f)
                 image = Sharp(t);
+            return true;
         }
 
         // Rebuild the game's styles (ours when on, the game's own when off).
