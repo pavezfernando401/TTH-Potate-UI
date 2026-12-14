@@ -1,0 +1,8 @@
+{
+  "name": "TTH Fercho UI",
+  "version": "1.0.0",
+  "gameversion": "4.4.2.2",
+  "depends": ["To the Horizon"],
+  "conflicts": [],
+  "filename": "TTHFerchoUI.dll"
+}

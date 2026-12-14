@@ -1,0 +1,6 @@
+bin/
+obj/
+check/bin/
+check/obj/
+*.dll
+preview/*.bmp

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>TTHFerchoUI</AssemblyName>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameManaged>E:\SteamLibrary\steamapps\common\From The Depths\From_The_Depths_Data\Managed</GameManaged>
+    <TthDll>C:\Users\Fernando Pavez\AppData\LocalLow\Brilliant Skies\From_The_Depths\Mods\TotheHorizon030beta\Source\DLL</TthDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UiPlugin.cs" />
+    <Compile Include="UiLook.cs" />
+    <Compile Include="EscMenu.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Core"><HintPath>$(GameManaged)\Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Common"><HintPath>$(GameManaged)\Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Ftd"><HintPath>$(GameManaged)\Ftd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CamControl"><HintPath>$(GameManaged)\CamControl.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Environments"><HintPath>$(GameManaged)\Environments.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Effects"><HintPath>$(GameManaged)\Effects.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="NetInfrastructure"><HintPath>$(GameManaged)\NetInfrastructure.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Modding"><HintPath>$(GameManaged)\Modding.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="PlayerProfiles"><HintPath>$(GameManaged)\PlayerProfiles.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Ui"><HintPath>$(GameManaged)\Ui.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(GameManaged)\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(GameManaged)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Localisation"><HintPath>$(GameManaged)\Localisation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TerrainModule"><HintPath>$(GameManaged)\UnityEngine.TerrainModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(GameManaged)\UnityEngine.ParticleSystemModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(GameManaged)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(GameManaged)\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(GameManaged)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+        <Reference Include="0Harmony"><HintPath>$(TthDll)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

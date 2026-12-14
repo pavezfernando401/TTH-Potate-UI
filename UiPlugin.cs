@@ -1,0 +1,29 @@
+using System;
+using BrilliantSkies.Core.Logger;
+using BrilliantSkies.Modding;
+using BrilliantSkies.Ui.Consoles;
+using HarmonyLib;
+
+namespace TTHFerchoUI
+{
+    // Own mod folder; depends on "To the Horizon" only so its Harmony is loaded first.
+    public class UiPlugin : GamePlugin
+    {
+        public string name => "TTH Fercho UI";
+        public Version version => new Version(1, 0, 0);
+
+        public void OnLoad()
+        {
+            var harmony = new Harmony("com.fercho.tthui");
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(ConsoleWindow), nameof(ConsoleWindow.OnGui)),
+                    prefix: new HarmonyMethod(typeof(EscMenu), nameof(EscMenu.Prefix)));
+                AdvLogger.LogInfo("TTH FERCHO UI - on: launcher-style Escape menu", (LogOptions)0);
+            }
+            catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - Escape menu patch failed: " + ex.Message, (LogOptions)0); }
+        }
+
+        public void OnSave() { }
+    }
+}

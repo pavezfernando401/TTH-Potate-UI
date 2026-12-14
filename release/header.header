@@ -1,0 +1,9 @@
+{
+  "Authors": "Fernando Pavez",
+  "Version": "00000000-0000-0000-0000-000000000000",
+  "ComponentId": {
+    "Guid": "8a8c651b-2ce6-47a5-9b0a-75ca398f9b2c",
+    "Name": "TTH Fercho UI"
+  },
+  "Description": "The game's menus in the look of the launcher. First: the Escape menu."
+}
