@@ -10,6 +10,7 @@ using BrilliantSkies.Ui.Consoles.Interpretters;
 using BrilliantSkies.Ui.Consoles.Interpretters.Simple;
 using BrilliantSkies.Ui.Consoles.Interpretters.Subjective;
 using BrilliantSkies.Ui.Consoles.Segments;
+using BrilliantSkies.Ui.Consoles.Styles;
 using BrilliantSkies.Ui.Special.Tips;
 using BrilliantSkies.Ui.Tips;
 using UnityEngine;
@@ -17,78 +18,108 @@ using static TTHFerchoUI.UiLook;
 
 namespace TTHFerchoUI
 {
-    // The Escape menu (GameMenuUi, one window with a mode tab and a Shortcuts tab), drawn in the launcher look.
-    // The game still builds the window and its buttons for each mode; we only replace the drawing and call each
-    // button's own action, so every mode (designer, campaign, adventure, missions...) keeps working as before.
-    // Anything we don't recognise makes us fall back to the game's own drawing.
+    // The Escape menu (GameMenuUi) and the start screen's main window (MainMenuUi), drawn in the launcher look.
+    // The game still builds the windows and their buttons for each mode; we only replace the drawing and call each
+    // button's own action, so everything keeps working as before. Widgets we have no own look for (the language
+    // flags) are drawn by the game inside our layout. On an error we fall back to the game's own drawing.
     public static class EscMenu
     {
+        private enum Kind { Button, Text, Heading, Image, Embed }
+
         private class Item
         {
+            public Kind Kind;
             public string Text;
-            public Texture2D Icon;
+            public Texture Icon;
             public Action Act;
             public IToolTip Tip;
-            public bool Faded, Button;
+            public bool Faded, Card;
+            public IInterpretter Source;
         }
 
         private static readonly Dictionary<Type, (FieldInfo act, FieldInfo icon)> Fields = new Dictionary<Type, (FieldInfo, FieldInfo)>();
+        private static readonly FieldInfo HeaderText = typeof(ScreenSegmentHeader).GetField("_header", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo TableCells = typeof(ScreenSegmentTable).GetField("_table", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly Dictionary<Texture2D, RenderTexture> Sharp = new Dictionary<Texture2D, RenderTexture>();
         private static readonly List<List<Item>> Rows = new List<List<Item>>();
-        private static GUIStyle title, tab, desc, btn, primary, tip;
+        private static GUIStyle title, tab, desc, btn, primary, tip, head, imgLabel;
         private static Vector2 scroll;
         private static bool broken;
 
         public static bool Prefix(ConsoleWindow __instance)
         {
-            if (broken || !(__instance._governingUi is GameMenuUi) || !UiConfig.On) return true;
+            if (broken || !UiConfig.On) return true;
+            bool esc = __instance._governingUi is GameMenuUi;
+            bool start = __instance._governingUi is MainMenuUi && __instance.Id == 0;
+            if (!esc && !start) return true;
             try
             {
                 var screen = __instance.Screen;
                 if (screen == null) return true;
                 screen.OnGui();
                 screen.ProcessIfDirty();
-                if (!Collect(screen, out string tipText)) return true;
-                Draw(__instance, tipText);
+                Collect(screen, out string tipText);
+                Draw(__instance, tipText, esc);
                 return false;
             }
             catch (Exception ex)
             {
-                broken = true; // the game's own menu from now on
-                AdvLogger.LogError("TTH FERCHO UI - Escape menu: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
+                broken = true; // the game's own menus from now on
+                AdvLogger.LogError("TTH FERCHO UI - menu: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
                 return true;
             }
         }
 
-        // Read the screen into rows of items. False when something unknown is on it.
-        private static bool Collect(ConsoleUiScreen screen, out string tipText)
+        // Read the screen into rows of items.
+        private static void Collect(ConsoleUiScreen screen, out string tipText)
         {
             Rows.Clear();
             tipText = null;
             foreach (var seg in screen.Segments)
             {
                 if (!seg.ShouldIDisplay) continue;
+                if (seg is ScreenSegmentHeader)
+                {
+                    string h = HeaderText?.GetValue(seg) as string;
+                    if (!string.IsNullOrEmpty(h)) Rows.Add(new List<Item> { new Item { Kind = Kind.Heading, Text = new string(h.ToCharArray()) } });
+                    continue;
+                }
+                if (seg is ScreenSegmentTable && TableCells?.GetValue(seg) is IInterpretter[,] cells)
+                {
+                    for (int y = 0; y < cells.GetLength(1); y++)
+                    {
+                        var row = new List<Item>();
+                        for (int x = 0; x < cells.GetLength(0); x++)
+                        {
+                            var it = cells[x, y];
+                            if (it == null || it is Blank || it is Empty || !it.ShouldIDisplay()) continue;
+                            row.Add(Read(it));
+                        }
+                        if (row.Count > 0) Rows.Add(row);
+                    }
+                    continue;
+                }
+                bool card = (seg as ScreenSegmentAbstract)?.BackgroundStyleWhereApplicable != null;
                 bool across = seg is ScreenSegmentStandardHorizontal;
-                List<Item> row = null;
+                List<Item> line = null;
                 foreach (var it in seg.Interpretters)
                 {
-                    if (it is Blank || !it.ShouldIDisplay()) continue;
+                    if (it is Blank || it is Empty || !it.ShouldIDisplay()) continue;
                     if (it is TipOfTheDayDisplay) { tipText = TipsOfTheDayCollection.CurrentTip; continue; }
                     var item = Read(it);
-                    if (item == null) return false;
-                    if (!item.Button && string.IsNullOrEmpty(item.Text)) continue;
-                    if (row == null || !across || !item.Button) { row = new List<Item>(); Rows.Add(row); }
-                    row.Add(item);
-                    if (!across) row = null;
+                    if (item.Kind == Kind.Text) { if (string.IsNullOrEmpty(item.Text)) continue; item.Card = card; }
+                    if (line == null || !across || item.Kind == Kind.Text || line[0].Kind != item.Kind) { line = new List<Item>(); Rows.Add(line); }
+                    line.Add(item);
+                    if (!across) line = null;
                 }
             }
-            return true;
         }
 
         private static Item Read(IInterpretter it)
         {
-            if (!(it is InterpretterAbstract ia)) return null;
+            var ia = it as InterpretterAbstract;
             // Fresh copy: some game strings come from a reused buffer.
-            string text = new string((ia.GetDisplayString() ?? "").ToCharArray());
+            string text = new string((ia?.GetDisplayString() ?? "").ToCharArray());
             if (it is SubjectiveAbstract<MainMenu> sa)
             {
                 var t = it.GetType();
@@ -98,64 +129,90 @@ namespace TTHFerchoUI
                     f = (t.GetField("_fnEffect", flags), t.GetField("_texture", flags));
                     Fields[t] = f;
                 }
-                if (f.act?.GetValue(it) is Action<MainMenu> act)
+                if (f.act?.GetValue(it) is Action<MainMenu> act && !t.Name.StartsWith("SubjectiveButtonSpecialUiDefinition"))
                 {
+                    var tex = f.icon?.GetValue(it) as Texture2D;
                     return new Item
                     {
-                        Text = text, Button = true, Tip = sa.GetToolTip,
-                        Icon = f.icon?.GetValue(it) as Texture2D,
+                        Kind = t.Name.StartsWith("SubjectiveButtonWithTexture") ? Kind.Image : Kind.Button,
+                        Text = text, Tip = sa.GetToolTip, Icon = Mip(tex),
                         Faded = sa.FadeOut != null && sa.FadeOut.GetFromSubject(sa.Subject),
                         Act = () => act(sa.Subject),
                     };
                 }
             }
-            return new Item { Text = text, Tip = ia.GetToolTip };
+            if (it is StringDisplay || it.GetType().Name.StartsWith("SubjectiveDisplay"))
+                return new Item { Kind = Kind.Text, Text = text, Tip = ia?.GetToolTip };
+            return new Item { Kind = Kind.Embed, Source = it, Tip = ia?.GetToolTip };
         }
 
-        private static void Draw(ConsoleWindow w, string tipText)
+        // The game's pictures with mipmaps, so they stay sharp when drawn smaller than they are.
+        private static Texture Mip(Texture2D tex)
+        {
+            if (tex == null) return null;
+            if (Sharp.TryGetValue(tex, out var rt) && rt != null && rt.IsCreated()) return rt;
+            try
+            {
+                rt = new RenderTexture(tex.width, tex.height, 0, RenderTextureFormat.ARGB32)
+                {
+                    useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear, anisoLevel = 8,
+                    wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave
+                };
+                rt.Create();
+                Graphics.Blit(tex, rt);
+                Sharp[tex] = rt;
+                return rt;
+            }
+            catch { return tex; }
+        }
+
+        private static void Draw(ConsoleWindow w, string tipText, bool esc)
         {
             float s = Scale;
             Styles(s);
-            float width = 560f * s, pad = 24f * s, inner = width - 2 * pad, gap = 8f * s;
+            float width = (esc ? 560f : 480f) * s, pad = 24f * s, inner = width - 2 * pad, gap = 8f * s;
 
-            // Measure.
             float content = 0f;
-            bool first = true;
-            foreach (var row in Rows)
-            {
-                content += Height(row, inner, s, ref first) + gap;
-            }
+            bool first = esc;
+            foreach (var row in Rows) content += Height(row, inner, s, ref first) + gap;
             float tipH = string.IsNullOrEmpty(tipText) ? 0f : tip.CalcHeight(new GUIContent(tipText), inner - 24f * s) + 20f * s;
             bool tabs = Visible(w) > 1;
             float top = pad + 44f * s + (tabs ? 46f * s : 14f * s);
             float bottom = (tipH > 0 ? tipH + 14f * s : 0f) + pad;
-            float height = Mathf.Min(top + content + bottom, Screen.height * 0.92f);
-            // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
-            float py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
-            py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
-            var panel = new Rect((Screen.width - width) / 2f, py, width, height);
+            Rect panel;
+            if (esc)
+            {
+                float height = Mathf.Min(top + content + bottom, Screen.height * 0.92f);
+                // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
+                float py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
+                py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
+                panel = new Rect((Screen.width - width) / 2f, py, width, height);
+            }
+            else panel = new Rect(24f * s, 24f * s, width, Screen.height - 48f * s); // start screen: a full-height column at the left
             Block(panel);
 
             Fill(panel, Back);
             Frame(panel, Line);
             float x = panel.x + pad, y = panel.y + pad;
-            Label(new Rect(x, y, inner, 40f * s), (w.Name ?? "").ToUpperInvariant(), title, UnityEngine.Color.white);
+            title.fontSize = Mathf.RoundToInt((esc ? 32 : 22) * s);
+            Label(new Rect(x, y, inner, 40f * s), esc ? (w.Name ?? "").ToUpperInvariant() : (w.Name ?? ""), title, UnityEngine.Color.white);
             y += 44f * s;
             if (tabs) { Tabs(w, x, y, inner, s); y += 46f * s; }
             else { Fill(new Rect(x, y, inner, 1f), Line); y += 14f * s; }
 
-            // Content, scrolled when taller than the screen allows.
+            // Content, scrolled when taller than the panel allows.
             var view = new Rect(x - 4f * s, y, inner + 8f * s, panel.yMax - bottom - y);
-            scroll = GUI.BeginScrollView(view, scroll, new Rect(0f, 0f, view.width - (content > view.height ? 16f * s : 0f), content), GUIStyle.none, content > view.height ? GUI.skin.verticalScrollbar : GUIStyle.none);
+            bool bar = content > view.height;
+            scroll = GUI.BeginScrollView(view, scroll, new Rect(0f, 0f, view.width - (bar ? 16f * s : 0f), content), GUIStyle.none, bar ? GUI.skin.verticalScrollbar : GUIStyle.none);
             try
             {
-                float cy = 0f, cw = view.width - 8f * s - (content > view.height ? 16f * s : 0f);
-                first = true;
+                float cy = 0f, cw = view.width - 8f * s - (bar ? 16f * s : 0f);
+                first = esc;
                 foreach (var row in Rows)
                 {
                     bool wasFirst = first;
                     float h = Height(row, cw, s, ref first);
-                    DrawRow(row, new Rect(4f * s, cy, cw, h), s, wasFirst && row[0].Button);
+                    DrawRow(row, new Rect(4f * s, cy, cw, h), s, wasFirst && row[0].Kind == Kind.Button);
                     cy += h + gap;
                 }
             }
@@ -172,7 +229,13 @@ namespace TTHFerchoUI
 
         private static float Height(List<Item> row, float w, float s, ref bool first)
         {
-            if (!row[0].Button) return desc.CalcHeight(new GUIContent(row[0].Text), w) + 4f * s;
+            switch (row[0].Kind)
+            {
+                case Kind.Text: return desc.CalcHeight(new GUIContent(row[0].Text), w - (row[0].Card ? 28f * s : 0f)) + (row[0].Card ? 20f * s : 4f * s);
+                case Kind.Heading: return 34f * s;
+                case Kind.Image: return (w - 8f * s * (row.Count - 1)) / Mathf.Max(2, row.Count) * 0.56f;
+                case Kind.Embed: return 52f * s;
+            }
             float h = first ? 60f * s : 46f * s;
             first = false;
             return h;
@@ -180,10 +243,66 @@ namespace TTHFerchoUI
 
         private static void DrawRow(List<Item> row, Rect r, float s, bool isPrimary)
         {
-            if (!row[0].Button) { Label(r, row[0].Text, desc, Muted); ShowTip(r, row[0]); return; }
-            float gap = 8f * s, w = (r.width - gap * (row.Count - 1)) / row.Count;
+            var it0 = row[0];
+            if (it0.Kind == Kind.Text)
+            {
+                if (it0.Card)
+                {
+                    Fill(r, Field);
+                    Fill(new Rect(r.x, r.y, 3f * s, r.height), Line);
+                    Label(new Rect(r.x + 14f * s, r.y + 10f * s, r.width - 28f * s, r.height - 20f * s), it0.Text, desc, Muted);
+                }
+                else Label(r, it0.Text, desc, Muted);
+                ShowTip(r, it0);
+                return;
+            }
+            if (it0.Kind == Kind.Heading)
+            {
+                Fill(new Rect(r.x, r.y + 8f * s, 3f * s, r.height - 12f * s), Amber);
+                Label(new Rect(r.x + 12f * s, r.y + 4f * s, r.width - 12f * s, r.height - 4f * s), it0.Text.ToUpperInvariant(), head, UnityEngine.Color.white);
+                return;
+            }
+            if (it0.Kind == Kind.Embed)
+            {
+                // The game draws these itself (in our theme's styles), inside our row.
+                GUILayout.BeginArea(r);
+                GUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+                foreach (var it in row) it.Source.Draw(ConsoleStyles.Instance.Styles);
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+                GUILayout.EndArea();
+                return;
+            }
+            float gap = 8f * s, cols = it0.Kind == Kind.Image ? Mathf.Max(2, row.Count) : row.Count, w = (r.width - gap * (cols - 1)) / cols;
             for (int i = 0; i < row.Count; i++)
-                Button(row[i], new Rect(r.x + i * (w + gap), r.y, w, r.height), s, isPrimary && row.Count == 1);
+            {
+                var cell = new Rect(r.x + i * (w + gap), r.y, w, r.height);
+                if (row[i].Kind == Kind.Image) Image(row[i], cell, s);
+                else Button(row[i], cell, s, isPrimary && row.Count == 1);
+            }
+        }
+
+        // A picture card (planets): the image, a label at the bottom if any, amber border on hover.
+        private static void Image(Item it, Rect r, float s)
+        {
+            bool over = r.Contains(Event.current.mousePosition);
+            var old = GUI.color;
+            if (it.Faded) GUI.color = new UnityEngine.Color(1f, 1f, 1f, 0.4f);
+            Fill(r, Field);
+            if (it.Icon != null) GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), it.Icon, ScaleMode.ScaleAndCrop);
+            if (!string.IsNullOrEmpty(it.Text))
+            {
+                if (it.Icon != null) Fill(new Rect(r.x, r.yMax - 30f * s, r.width, 30f * s), new UnityEngine.Color(0f, 0f, 0f, 0.55f));
+                var lr = it.Icon != null ? new Rect(r.x + 10f * s, r.yMax - 30f * s, r.width - 20f * s, 30f * s) : r;
+                imgLabel.alignment = it.Icon != null ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                Label(lr, it.Icon != null ? it.Text.Replace("\n", " ") : it.Text, imgLabel, UnityEngine.Color.white);
+            }
+            Frame(r, over ? Amber : Line);
+            if (over) Frame(new Rect(r.x + 1f, r.y + 1f, r.width - 2f, r.height - 2f), Amber);
+            GUI.color = old;
+            ShowTip(r, it);
+            if (Click(r)) it.Act();
         }
 
         private static void Button(Item it, Rect r, float s, bool isPrimary)
@@ -261,7 +380,10 @@ namespace TTHFerchoUI
             btn = btn ?? Text(Body, 16);
             primary = primary ?? Text(Head, 16, FontStyle.Bold, TextAnchor.MiddleCenter);
             tip = tip ?? Text(Body, 16, FontStyle.Italic, TextAnchor.UpperLeft, true);
-            title.fontSize = Mathf.RoundToInt(32 * s);
+            head = head ?? Text(Head, 16, FontStyle.Bold);
+            imgLabel = imgLabel ?? Text(Body, 16, FontStyle.Bold, TextAnchor.MiddleLeft, true);
+            head.fontSize = Mathf.RoundToInt(15 * s);
+            imgLabel.fontSize = Mathf.RoundToInt(15 * s);
             tab.fontSize = Mathf.RoundToInt(18 * s);
             desc.fontSize = Mathf.RoundToInt(15 * s);
             btn.fontSize = Mathf.RoundToInt(17 * s);

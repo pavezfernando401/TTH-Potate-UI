@@ -172,13 +172,15 @@ namespace TTHFerchoUI
             Box(s.Sliders.BarContents, Ctl, null);
             Box(s.Sliders.BarContentsJustText, Ctl, null);
             Box(s.Sliders.TextInput, Group, null, hover: Amber);
-            Box(s.Sliders.Fill, new Color(Amber.r, Amber.g, Amber.b, 0.3f), null);
+            Box(s.Sliders.Fill, new Color(Amber.r, Amber.g, Amber.b, 0.16f), null);
+            Box(s.Sliders.CentreMarker, Muted, null); // the value marker: grey, not the game's bright blue
             Box(s.Sliders.Nub, Color.white, null);
             Box(s.Sliders.NubSlide, Ctl, null);
 
             // Segment backgrounds and headings.
-            Box(s.Segments.OptionalSegmentDarkBackground, Group, null);
-            Box(s.Segments.OptionalSegmentDarkBackgroundWithHeader, Group, null, bold: true);
+            // Sections as cards with a faint outline, so big menus (To the Horizon) read as groups.
+            Box(s.Segments.OptionalSegmentDarkBackground, Group, Line);
+            Box(s.Segments.OptionalSegmentDarkBackgroundWithHeader, Group, Line, bold: true);
             Box(s.Segments.OptionalSegmentBrightBackground, Ctl, null);
             Box(s.Segments.OptionalSegmentRedBackground, Red, RedLine);
             Box(s.Segments.Header, Group, null, accentLeft: Amber, bold: true);
