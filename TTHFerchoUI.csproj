@@ -12,6 +12,7 @@
     <Compile Include="UiLook.cs" />
     <Compile Include="EscMenu.cs" />
     <Compile Include="Theme.cs" />
+    <Compile Include="UiConfig.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Core"><HintPath>$(GameManaged)\Core.dll</HintPath><Private>false</Private></Reference>

@@ -40,7 +40,7 @@ namespace TTHFerchoUI
 
         public static bool Prefix(ConsoleWindow __instance)
         {
-            if (broken || !(__instance._governingUi is GameMenuUi)) return true;
+            if (broken || !(__instance._governingUi is GameMenuUi) || !UiConfig.On) return true;
             try
             {
                 var screen = __instance.Screen;
