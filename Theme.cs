@@ -319,12 +319,13 @@ namespace TTHFerchoUI
             if (o.Bg[0] == null || (name != "HudBar" && !name.StartsWith("UiDef") && b.left + b.right + b.top + b.bottom == 0)) return;
             var ss = States(st);
             for (int i = 0; i < 8; i++)
-                if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6, soft);
-            st.border = new RectOffset(5, 2, 2, 2);
+                if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6, soft, !name.StartsWith("UiDef") ? 0 : name.IndexOf("selected", StringComparison.OrdinalIgnoreCase) >= 0 ? 2 : 1);
+            st.border = name.StartsWith("UiDef") ? new RectOffset(2, 2, 2, 2) : new RectOffset(5, 2, 2, 2);
             st.font = Body;
         }
 
-        private static Texture2D Flat(Texture2D src, bool hover, bool soft)
+        // icon: 0 = any box, 1 = an icon button that is off, 2 = one that is on (AI control, HUD buttons...)
+        private static Texture2D Flat(Texture2D src, bool hover, bool soft, int icon = 0)
         {
             Color a = Average(src);
             Color.RGBToHSV(a, out float h, out float sat, out float v);
@@ -332,6 +333,10 @@ namespace TTHFerchoUI
             float tint = sat < 0.15f ? 0.05f : 0.2f; // white/grey originals: barely tinted, so the HUD isn't washed out
             var fill = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), acc, hover ? tint + 0.12f : tint); // lighter than the panels, so pictures stand out
             fill.a = Mathf.Clamp(a.a, 0.45f, 0.85f) + (hover ? 0.1f : 0f);
+            if (icon == 2) // on: filled with its colour, like the game's own, so on/off reads at a glance
+                return Tex(new Color(acc.r * 0.8f, acc.g * 0.8f, acc.b * 0.8f, hover ? 0.95f : 0.8f), acc, null, null);
+            if (icon == 1) // off: a faint dark square, no colour bar
+                return Tex(new Color(0.06f, 0.075f, 0.1f, hover ? 0.6f : 0.4f), new Color(acc.r, acc.g, acc.b, hover ? 0.8f : 0.15f), null, null);
             if (soft)
             {
                 fill = Color.Lerp(new Color(0.06f, 0.075f, 0.1f), acc, hover ? 0.14f : (sat < 0.15f ? 0.02f : 0.07f));
