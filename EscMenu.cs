@@ -170,34 +170,34 @@ namespace TTHFerchoUI
         {
             float s = Scale;
             Styles(s);
-            float width = (esc ? 560f : 480f) * s, pad = 24f * s, inner = width - 2 * pad, gap = 8f * s;
+            float width = 560f * s, pad = 24f * s, inner = width - 2 * pad, gap = 8f * s;
 
             float content = 0f;
             bool first = esc;
             foreach (var row in Rows) content += Height(row, inner, s, ref first) + gap;
             float tipH = string.IsNullOrEmpty(tipText) ? 0f : tip.CalcHeight(new GUIContent(tipText), inner - 24f * s) + 20f * s;
             bool tabs = Visible(w) > 1;
-            float top = pad + 44f * s + (tabs ? 46f * s : 14f * s);
+            float tabsH = tabs ? Tabs(w, 0f, 0f, inner, s, false) + 10f * s : 14f * s;
+            float top = pad + 44f * s + tabsH;
             float bottom = (tipH > 0 ? tipH + 14f * s : 0f) + pad;
-            Rect panel;
-            if (esc)
-            {
-                float height = Mathf.Min(top + content + bottom, Screen.height * 0.92f);
-                // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
-                float py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
-                py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
-                panel = new Rect((Screen.width - width) / 2f, py, width, height);
-            }
-            else panel = new Rect(24f * s, 24f * s, width, Screen.height - 48f * s); // start screen: a full-height column at the left
+            float height = Mathf.Min(top + content + bottom, Screen.height * 0.92f);
+            // Centred without the tip box, so the top stays put when the tip changes and only the bottom grows.
+            float py = (Screen.height - Mathf.Min(top + content + pad, Screen.height * 0.92f)) / 2f;
+            py = Mathf.Clamp(py, Screen.height * 0.04f, Screen.height * 0.96f - height);
+            // Escape menu in the middle; start screen at the left, clear of the logo at the right.
+            var panel = new Rect(esc ? (Screen.width - width) / 2f : 48f * s, py, width, height);
             Block(panel);
 
             Fill(panel, Back);
             Frame(panel, Line);
             float x = panel.x + pad, y = panel.y + pad;
-            title.fontSize = Mathf.RoundToInt((esc ? 32 : 22) * s);
-            Label(new Rect(x, y, inner, 40f * s), esc ? (w.Name ?? "").ToUpperInvariant() : (w.Name ?? ""), title, UnityEngine.Color.white);
+            // Title: shrunk until it fits on one line (the start screen's welcome line is long).
+            string name = new string((esc ? (w.Name ?? "").ToUpperInvariant() : (w.Name ?? "")).ToCharArray());
+            int fs = Mathf.RoundToInt(32 * s);
+            do { title.fontSize = fs; fs--; } while (fs > 12 && title.CalcSize(new GUIContent(name)).x > inner);
+            Label(new Rect(x, y, inner, 40f * s), name, title, UnityEngine.Color.white);
             y += 44f * s;
-            if (tabs) { Tabs(w, x, y, inner, s); y += 46f * s; }
+            if (tabs) { Tabs(w, x, y, inner, s); y += tabsH; }
             else { Fill(new Rect(x, y, inner, 1f), Line); y += 14f * s; }
 
             // Content, scrolled when taller than the panel allows.
@@ -346,30 +346,38 @@ namespace TTHFerchoUI
         }
 
         // Launcher-style tabs: plain words, the selected one on a lighter box with an amber underline.
-        private static void Tabs(ConsoleWindow w, float x, float y, float width, float s)
+        // Launcher-style tabs: plain words, the selected one on a lighter box with an amber underline. They wrap onto
+        // more rows when they don't fit. With draw false it only measures. Returns the height used.
+        private static float Tabs(ConsoleWindow w, float x, float y, float width, float s, bool draw = true)
         {
-            Fill(new Rect(x, y + 36f * s, width, 1f), Line);
-            float tx = x;
+            float tx = x, ty = y, rowH = 36f * s;
             foreach (var sc in w.AllScreens)
             {
                 if (!sc.Visible) continue;
                 string name = new string((sc.Name?.Display ?? "").ToCharArray());
-                float tw = tab.CalcSize(new GUIContent(name)).x + 32f * s;
-                var r = new Rect(tx, y, tw, 36f * s);
-                bool on = w.Screen == sc, over = r.Contains(Event.current.mousePosition);
-                if (on || over) Fill(r, on ? Hover : Field);
-                if (on) Fill(new Rect(r.x, r.yMax - 2f * s, r.width, 2f * s), Amber);
-                tab.alignment = TextAnchor.MiddleCenter;
-                Label(r, name, tab, on ? UnityEngine.Color.white : Muted);
-                if (!on && Click(r))
+                float tw = tab.CalcSize(new GUIContent(name)).x + 28f * s;
+                if (tx > x && tx + tw > x + width) { tx = x; ty += rowH + 4f * s; }
+                if (draw)
                 {
-                    w.Screen?.OnDeselectTab?.Invoke(OnDeselectTabSource.SelectOtherTab);
-                    w.Screen = sc;
-                    sc.OnSelectTab?.Invoke();
-                    scroll = Vector2.zero;
+                    var r = new Rect(tx, ty, tw, rowH);
+                    bool on = w.Screen == sc, over = r.Contains(Event.current.mousePosition);
+                    if (on || over) Fill(r, on ? Hover : Field);
+                    if (on) Fill(new Rect(r.x, r.yMax - 2f * s, r.width, 2f * s), Amber);
+                    tab.alignment = TextAnchor.MiddleCenter;
+                    Label(r, name, tab, on ? UnityEngine.Color.white : Muted);
+                    if (!on && Click(r))
+                    {
+                        w.Screen?.OnDeselectTab?.Invoke(OnDeselectTabSource.SelectOtherTab);
+                        w.Screen = sc;
+                        sc.OnSelectTab?.Invoke();
+                        scroll = Vector2.zero;
+                    }
                 }
                 tx += tw + 4f * s;
             }
+            float h = ty - y + rowH;
+            if (draw) Fill(new Rect(x, y + h, width, 1f), Line);
+            return h;
         }
 
         private static void Styles(float s)
