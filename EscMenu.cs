@@ -203,7 +203,23 @@ namespace TTHFerchoUI
             // Content, scrolled when taller than the panel allows.
             var view = new Rect(x - 4f * s, y, inner + 8f * s, panel.yMax - bottom - y);
             bool bar = content > view.height;
-            scroll = GUI.BeginScrollView(view, scroll, new Rect(0f, 0f, view.width - (bar ? 16f * s : 0f), content), GUIStyle.none, bar ? GUI.skin.verticalScrollbar : GUIStyle.none);
+            if (bar)
+            {
+                float track = view.height, thumb = Mathf.Max(30f * s, track * view.height / content);
+                float max = content - view.height, f = max > 0 ? Mathf.Clamp01(scroll.y / max) : 0f;
+                var tr = new Rect(view.xMax - 6f * s, view.y, 4f * s, track);
+                Fill(tr, Field);
+                Fill(new Rect(tr.x, tr.y + (track - thumb) * f, tr.width, thumb), Muted);
+                // Drag on the bar to scroll.
+                var e = Event.current;
+                var hit = new Rect(tr.x - 8f * s, tr.y, tr.width + 16f * s, tr.height);
+                if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && e.button == 0 && hit.Contains(e.mousePosition))
+                {
+                    scroll.y = Mathf.Clamp01((e.mousePosition.y - tr.y - thumb / 2f) / Mathf.Max(1f, track - thumb)) * max;
+                    e.Use();
+                }
+            }
+            scroll = GUI.BeginScrollView(view, scroll, new Rect(0f, 0f, view.width - (bar ? 16f * s : 0f), content), GUIStyle.none, GUIStyle.none);
             try
             {
                 float cy = 0f, cw = view.width - 8f * s - (bar ? 16f * s : 0f);
@@ -233,7 +249,12 @@ namespace TTHFerchoUI
             {
                 case Kind.Text: return desc.CalcHeight(new GUIContent(row[0].Text), w - (row[0].Card ? 28f * s : 0f)) + (row[0].Card ? 20f * s : 4f * s);
                 case Kind.Heading: return 34f * s;
-                case Kind.Image: return (w - 8f * s * (row.Count - 1)) / Mathf.Max(2, row.Count) * 0.56f;
+                case Kind.Image:
+                {
+                    float cols = Mathf.Max(2, row.Count), cw = (w - 8f * s * (cols - 1)) / cols, aspect = 0f;
+                    foreach (var it in row) if (it.Icon != null && it.Icon.height > 0) aspect = Mathf.Max(aspect, (float)it.Icon.height / it.Icon.width);
+                    return cw * (aspect > 0f ? aspect : 0.56f) + 4f;
+                }
                 case Kind.Embed: return 52f * s;
             }
             float h = first ? 60f * s : 46f * s;
@@ -290,7 +311,7 @@ namespace TTHFerchoUI
             var old = GUI.color;
             if (it.Faded) GUI.color = new UnityEngine.Color(1f, 1f, 1f, 0.4f);
             Fill(r, Field);
-            if (it.Icon != null) GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), it.Icon, ScaleMode.ScaleAndCrop);
+            if (it.Icon != null) GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), it.Icon, ScaleMode.ScaleToFit);
             if (!string.IsNullOrEmpty(it.Text))
             {
                 if (it.Icon != null) Fill(new Rect(r.x, r.yMax - 30f * s, r.width, 30f * s), new UnityEngine.Color(0f, 0f, 0f, 0.55f));
