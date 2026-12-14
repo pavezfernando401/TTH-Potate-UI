@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BrilliantSkies.Core.Logger;
+using BrilliantSkies.Core.Timing;
 using BrilliantSkies.Ui.Consoles.Styles;
 using HarmonyLib;
 using UnityEngine;
@@ -24,9 +25,18 @@ namespace TTHFerchoUI
 
         public static void Install(Harmony h)
         {
+            // Mods load on a worker thread: only patch here, touch nothing of Unity's.
             h.Patch(AccessTools.Method(typeof(ConsoleStyles), "RunStyleBuild"), postfix: new HarmonyMethod(typeof(Theme), nameof(Apply)));
-            // The styles may already be built before mods load: ask for a rebuild so our postfix runs.
-            AccessTools.Field(typeof(ConsoleStyles), "_resourceDirty").SetValue(ConsoleStyles.Instance, true);
+            GameEvents.StartEvent.RegWithEvent((Action)OnStart, false);
+        }
+
+        // On the main thread: if the styles were built before we patched, ask for a rebuild so our postfix runs.
+        // Never create them here (ConsoleStyles.Instance would load resources).
+        private static void OnStart()
+        {
+            GameEvents.StartEvent.UnregWithEvent((Action)OnStart);
+            var built = AccessTools.Field(typeof(ConsoleStyles), "_instance").GetValue(null);
+            if (built != null) AccessTools.Field(typeof(ConsoleStyles), "_resourceDirty").SetValue(built, true);
         }
 
         private static void Apply(ConsoleStyles __instance)
