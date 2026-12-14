@@ -22,6 +22,12 @@ namespace TTHFerchoUI
                 AdvLogger.LogInfo("TTH FERCHO UI - on: launcher-style Escape menu", (LogOptions)0);
             }
             catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - Escape menu patch failed: " + ex.Message, (LogOptions)0); }
+            try
+            {
+                Theme.Install(harmony);
+                AdvLogger.LogInfo("TTH FERCHO UI - on: launcher theme for every menu", (LogOptions)0);
+            }
+            catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - theme patch failed: " + ex.Message, (LogOptions)0); }
         }
 
         public void OnSave() { }
