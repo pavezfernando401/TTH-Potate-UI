@@ -26,6 +26,8 @@ namespace TTHFerchoUI
         private static readonly Color Clear = new Color(0.07f, 0.085f, 0.115f, 0.88f);
         private static readonly Color Group = new Color(0.095f, 0.115f, 0.15f, 1f);
         private static readonly Color Ctl = new Color(0.14f, 0.17f, 0.22f, 1f);
+        private static readonly Color Btn = new Color(0.18f, 0.22f, 0.28f, 1f);
+        private static readonly Color BtnLine = new Color(0.30f, 0.36f, 0.45f, 1f);
         private static readonly Color CtlHover = new Color(0.19f, 0.23f, 0.29f, 1f);
         private static readonly Color Red = new Color(0.25f, 0.09f, 0.10f, 1f);
         private static readonly Color RedLine = new Color(0.6f, 0.2f, 0.2f, 1f);
@@ -177,7 +179,9 @@ namespace TTHFerchoUI
             // Buttons: a lighter box, an amber border on hover.
             foreach (var b in new[] { s.Buttons.Button, s.Buttons.ButtonWhiteBorder, s.Buttons.SquareButton, s.Windows.ProcessButton,
                                       s.Choices.DropDownClosed, s.Choices.DropDownButton })
-                Button(b, Ctl);
+                Button(b, Btn, line: BtnLine);
+            Glyph(s.Windows.CloseButton, new Color(0.62f, 0.16f, 0.16f, 1f), new Color(0.82f, 0.22f, 0.22f, 1f), true);
+            Glyph(s.Windows.StoreButton, new Color(0.30f, 0.33f, 0.38f, 1f), new Color(0.42f, 0.46f, 0.52f, 1f), false);
             Button(s.Buttons.ButtonSelected, CtlHover, accentLeft: Amber);
 
             // Tabs like the launcher's: muted words, the selected one lighter and white with an amber underline.
@@ -220,7 +224,7 @@ namespace TTHFerchoUI
         // In-game screens (HUD, build menu) keep their layout, colours' meaning and see-through look: each boxed
         // style gets a simple flat, translucent dark box tinted by its own original colour, with that colour as a
         // left bar and a thin outline. Pictures and icon-only styles (no nine-slice border) are left as they are.
-        private class Look { public Texture2D[] Bg; public RectOffset Border; public Font Font; }
+        private class Look { public Texture2D[] Bg; public RectOffset Border; public Font Font; public FontStyle FontStyle; public Color Text; }
         private static readonly Dictionary<GUIStyle, Look> InGameOriginals = new Dictionary<GUIStyle, Look>();
         private static readonly Dictionary<Texture2D, Color> Averages = new Dictionary<Texture2D, Color>();
         private static float iconAlpha = -1f;
@@ -240,12 +244,16 @@ namespace TTHFerchoUI
                     for (int i = 0; i < ss.Length; i++) ss[i].background = kv.Value.Bg[i];
                     kv.Key.border = kv.Value.Border;
                     kv.Key.font = kv.Value.Font;
+                    kv.Key.fontStyle = kv.Value.FontStyle;
+                    kv.Key.normal.textColor = kv.Value.Text;
                 }
                 if (inv != null && iconAlpha >= 0f) inv.IconAlpha = iconAlpha;
                 return;
             }
             foreach (var f in typeof(M_Hud).GetFields())
                 if (f.GetValue(s.Hud) is StylePlus p) Skin(p.Style, f.Name);
+            Skin(s.Sliders.HudBar?.Style, "HudBar");
+            Skin(s.Sliders.HudBarFill?.Style, "HudBarFill");
             foreach (var so in new object[] { inv, hud })
                 if (so != null)
                     foreach (var f in so.GetType().GetFields())
@@ -259,16 +267,31 @@ namespace TTHFerchoUI
 
         private static void Skin(GUIStyle st, string name)
         {
-            if (st == null || name.IndexOf("fill", StringComparison.OrdinalIgnoreCase) >= 0) return; // progress bars keep their fill
+            if (st == null || (name != "HudBarFill" && name.IndexOf("fill", StringComparison.OrdinalIgnoreCase) >= 0)) return; // other progress bars keep their fill
             if (!InGameOriginals.TryGetValue(st, out var o))
             {
                 var ss0 = States(st);
-                o = new Look { Bg = new Texture2D[8], Border = new RectOffset(st.border.left, st.border.right, st.border.top, st.border.bottom), Font = st.font };
+                o = new Look { Bg = new Texture2D[8], Border = new RectOffset(st.border.left, st.border.right, st.border.top, st.border.bottom), Font = st.font, FontStyle = st.fontStyle, Text = st.normal.textColor };
                 for (int i = 0; i < 8; i++) o.Bg[i] = ss0[i].background;
                 InGameOriginals[st] = o;
             }
+            if (name == "STYLE_ItemCost") // the block's cost on its tile: bold amber, easy to read
+            {
+                st.font = Body;
+                st.fontStyle = FontStyle.Bold;
+                st.normal.textColor = AmberHover;
+                return;
+            }
+            if (name == "HudBarFill") // HUD bars (speed, stability...): the game tints this; a plain see-through fill
+            {
+                var white = Tex(new Color(1f, 1f, 1f, 0.45f), null, Color.white, null);
+                foreach (var state in States(st)) if (state.background != null) state.background = white;
+                st.border = new RectOffset(5, 2, 2, 2);
+                st.font = Body;
+                return;
+            }
             var b = o.Border;
-            if (o.Bg[0] == null || b.left + b.right + b.top + b.bottom == 0) return;
+            if (o.Bg[0] == null || (name != "HudBar" && b.left + b.right + b.top + b.bottom == 0)) return;
             var ss = States(st);
             for (int i = 0; i < 8; i++)
                 if (o.Bg[i] != null) ss[i].background = Flat(o.Bg[i], i == 1 || i == 5 || i == 2 || i == 6);
@@ -281,8 +304,8 @@ namespace TTHFerchoUI
             Color a = Average(src);
             Color.RGBToHSV(a, out float h, out float sat, out float v);
             Color acc = sat < 0.15f ? new Color(0.62f, 0.67f, 0.74f) : Color.HSVToRGB(h, Mathf.Max(sat, 0.55f), Mathf.Max(v, 0.9f));
-            var fill = Color.Lerp(new Color(0.07f, 0.085f, 0.115f), acc, hover ? 0.22f : 0.1f);
-            fill.a = Mathf.Clamp(a.a, 0.3f, 0.85f) + (hover ? 0.1f : 0f);
+            var fill = Color.Lerp(new Color(0.15f, 0.18f, 0.23f), acc, hover ? 0.32f : 0.2f); // lighter, so pictures stand out
+            fill.a = Mathf.Clamp(a.a, 0.45f, 0.85f) + (hover ? 0.1f : 0f);
             return Tex(fill, new Color(acc.r, acc.g, acc.b, hover ? 1f : 0.45f), acc, null);
         }
 
@@ -312,6 +335,42 @@ namespace TTHFerchoUI
             return Averages[t] = c;
         }
 
+        // A square window button: a flat colour with a white X (close) or bar (store for later).
+        private static void Glyph(StylePlus p, Color fill, Color hover, bool cross)
+        {
+            if (p?.Style == null) return;
+            Keep(p);
+            var n = GlyphTex(fill, cross);
+            var o = GlyphTex(hover, cross);
+            p.Style.normal.background = n; p.Style.onNormal.background = n;
+            p.Style.hover.background = o; p.Style.onHover.background = o;
+            p.Style.active.background = o; p.Style.onActive.background = o;
+            p.Style.border = new RectOffset(0, 0, 0, 0);
+            p.BackgroundTint = Color.white;
+        }
+
+        private static Texture2D GlyphTex(Color fill, bool cross)
+        {
+            string key = "glyph" + fill + cross;
+            if (Cache.TryGetValue(key, out var t) && t != null) return t;
+            const int n = 32;
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float a = 0f;
+                    if (x >= 10 && x <= 21 && y >= 10 && y <= 21)
+                        a = cross ? Mathf.Clamp01(1.6f - Mathf.Min(Mathf.Abs(x - y), Mathf.Abs(x + y - 31)) * 0.7f) : 0f;
+                    if (!cross && x >= 10 && x <= 21 && y >= 9 && y <= 11) a = 1f; // texture y=0 is the bottom row
+                    px[y * n + x] = Color.Lerp(fill, Color.white, a);
+                }
+            t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixels(px);
+            t.Apply(false, true);
+            Cache[key] = t;
+            return t;
+        }
+
         // A style with a flat background (only where the game's had one) and the launcher text.
         private static void Box(StylePlus p, Color fill, Color? line, Color? hover = null, Color? text = null,
                                 Color? accentLeft = null, Color? accentBottom = null, bool bold = false)
@@ -333,11 +392,11 @@ namespace TTHFerchoUI
             Font(p, text, bold);
         }
 
-        private static void Button(StylePlus p, Color fill, Color? text = null, Color? accentLeft = null, bool bold = false)
+        private static void Button(StylePlus p, Color fill, Color? text = null, Color? accentLeft = null, bool bold = false, Color? line = null)
         {
             if (p?.Style == null) return;
             bool had = p.Style.normal.background != null;
-            Box(p, fill, null, null, text, accentLeft, null, bold);
+            Box(p, fill, line, null, text, accentLeft, null, bold);
             if (had)
             {
                 var over = Tex(CtlHover, Amber, accentLeft, null);
