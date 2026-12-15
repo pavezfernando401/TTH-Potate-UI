@@ -9,6 +9,12 @@ An add-on for From the Depths (alpha 4.4.x, with **To the Horizon**) that restyl
 
 Can be switched off in **Options > TTH Potate UI**. If something unknown shows up, the game's own menu is drawn instead.
 
-## Install
+## Download and install
+
+Download **[TTHPotateUI.zip](https://github.com/pavezfernando401/TTH-Potate-UI/raw/main/dist/TTHPotateUI.zip)** and extract it into your `Mods` folder.
+
+The `Mods` folder is `%USERPROFILE%\AppData\LocalLow\Brilliant Skies\From_The_Depths\Mods\`. You should end up with `Mods\TTHPotateUI\` next to the To the Horizon folder. Requires From the Depths 4.4.2.2 and To the Horizon 0.3.0.
+
+## Build from source
 
 Copy the `release` files and the built DLL into `%USERPROFILE%\AppData\LocalLow\Brilliant Skies\From_The_Depths\Mods\TTHPotateUI\`. Build with `dotnet build TTHPotateUI.csproj -c Release`.
