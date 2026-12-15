@@ -1,11 +1,11 @@
-# TTH Fercho UI — plan for the Options menu (and every other menu)
+# TTH Potate UI — plan for the Options menu (and every other menu)
 
 ## What the Options menu is
 
 - `FtdOptionsMenuUi` → `OptionsMenuUi` (Ui.dll): one `ConsoleWindow` of 80 % × 80 % of the screen with
   ~16 tabs: graphics, sound, performance, creative, view & control, accessibility, vehicle info, UI style
   editor, video capture, key mapping (2), build, misc, game config, campaign edit, plus mod tabs
-  (`FtdOptionsMenuUi.ExtraScreens`, To the Horizon, TTH Fercho Map's `MapScreen`).
+  (`FtdOptionsMenuUi.ExtraScreens`, To the Horizon, TTH Potate Map's `MapScreen`).
 - The panels are built from ~10 widget types: `SubjectiveToggle` (64), `SubjectiveFloatClampedWith*`
   sliders (80: bar from middle, bar, nub), `SubjectiveButton`, `StringDisplay`, `SubjectiveDisplay`,
   `SubjectiveColorChanger`, a dropdown, plus table/header/space segments. The key-mapping tabs draw

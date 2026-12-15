@@ -3,7 +3,7 @@ using BrilliantSkies.Ui.Displayer;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace TTHFerchoUI
+namespace TTHPotateUI
 {
     // The launcher look shared by every restyled menu: flat navy panels, thin borders, Bahnschrift text,
     // condensed bold headings and the launcher's amber highlight.

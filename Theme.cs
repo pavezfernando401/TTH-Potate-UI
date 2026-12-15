@@ -12,9 +12,9 @@ using BrilliantSkies.Ui.Consoles.Examples;
 using BrilliantSkies.Ui.Consoles.Styles;
 using HarmonyLib;
 using UnityEngine;
-using static TTHFerchoUI.UiLook;
+using static TTHPotateUI.UiLook;
 
-namespace TTHFerchoUI
+namespace TTHPotateUI
 {
     // The launcher look for every console menu (Options, AI, character sheet, mod menus...): after the game builds
     // its shared styles (ConsoleStyles.RunStyleBuild, again on every UI font-size or style change) we restyle them.
@@ -78,14 +78,14 @@ namespace TTHFerchoUI
                 var ps = m.GetParameters();
                 if (m.Name != "DrawTexture" || ps.Length < 2 || ps[0].Name != "position" || ps[1].Name != "image") continue;
                 try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(SharpIcons))); }
-                catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - icons: " + ex.Message, (LogOptions)0); }
+                catch (Exception ex) { AdvLogger.LogError("TTH POTATE UI - icons: " + ex.Message, (LogOptions)0); }
             }
             // HUD picture tiles of the weapon groups (ALL, 1-9): drawn by UiTex<(int, bool)>.
             foreach (var t in new[] { typeof(BrilliantSkies.Ui.HudSystem.UiTex<(int, bool)>) }) // only those; resource icons keep their colours
                 foreach (var m in t.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
                     if (m.Name == "Draw")
                         try { h.Patch(m, prefix: new HarmonyMethod(typeof(Theme), nameof(HudTexOn)), finalizer: new HarmonyMethod(typeof(Theme), nameof(HudTexEnd))); }
-                        catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - hud tiles: " + ex.Message, (LogOptions)0); }
+                        catch (Exception ex) { AdvLogger.LogError("TTH POTATE UI - hud tiles: " + ex.Message, (LogOptions)0); }
             // Tabs wrap onto as many rows as they need, so none fall off the right edge.
             h.Patch(AccessTools.Method(typeof(ConsoleWindow), nameof(ConsoleWindow.OnGui)), prefix: new HarmonyMethod(typeof(Theme), nameof(WrapTabs)));
         }
@@ -154,7 +154,7 @@ namespace TTHFerchoUI
             catch (Exception ex)
             {
                 broken = true;
-                AdvLogger.LogError("TTH FERCHO UI - tabs: " + ex.GetType().Name + ": " + ex.Message, (LogOptions)0);
+                AdvLogger.LogError("TTH POTATE UI - tabs: " + ex.GetType().Name + ": " + ex.Message, (LogOptions)0);
             }
         }
 
@@ -174,12 +174,12 @@ namespace TTHFerchoUI
                 var s = (SO_BuiltUi)AccessTools.Field(typeof(ConsoleStyles), "_styles").GetValue(__instance);
                 if (UiConfig.On) Restyle(s); else Restore();
                 try { InGame(s, UiConfig.On); }
-                catch (Exception ex) { AdvLogger.LogError("TTH FERCHO UI - in-game look: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0); }
+                catch (Exception ex) { AdvLogger.LogError("TTH POTATE UI - in-game look: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0); }
             }
             catch (Exception ex)
             {
                 broken = true; // the game's own look from now on (until the next rebuild, which we then skip)
-                AdvLogger.LogError("TTH FERCHO UI - theme: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
+                AdvLogger.LogError("TTH POTATE UI - theme: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
             }
         }
 

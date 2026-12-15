@@ -9,7 +9,7 @@ using BrilliantSkies.Ui.Tips;
 using HarmonyLib;
 using UnityEngine;
 
-namespace TTHFerchoUI
+namespace TTHPotateUI
 {
     // The map's fleet list (top left): a taller panel, and each fleet's vehicle list can be folded away with a
     // +/- button next to its name, so long fleets don't bury the screen. The game's own rows and buttons are kept.
@@ -66,7 +66,7 @@ namespace TTHFerchoUI
             catch (Exception ex)
             {
                 broken = true; // the game's own list from now on
-                AdvLogger.LogError("TTH FERCHO UI - map list: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
+                AdvLogger.LogError("TTH POTATE UI - map list: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
                 return false; // skip this one frame (layout half done); the game's own list from the next
 
             }

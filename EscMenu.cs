@@ -14,9 +14,9 @@ using BrilliantSkies.Ui.Consoles.Styles;
 using BrilliantSkies.Ui.Special.Tips;
 using BrilliantSkies.Ui.Tips;
 using UnityEngine;
-using static TTHFerchoUI.UiLook;
+using static TTHPotateUI.UiLook;
 
-namespace TTHFerchoUI
+namespace TTHPotateUI
 {
     // The Escape menu (GameMenuUi) and the start screen's main window (MainMenuUi), drawn in the launcher look.
     // The game still builds the windows and their buttons for each mode; we only replace the drawing and call each
@@ -64,7 +64,7 @@ namespace TTHFerchoUI
             catch (Exception ex)
             {
                 broken = true; // the game's own menus from now on
-                AdvLogger.LogError("TTH FERCHO UI - menu: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
+                AdvLogger.LogError("TTH POTATE UI - menu: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace, (LogOptions)0);
                 return true;
             }
         }
